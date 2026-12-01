@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Build and test
+        run: mvn -B verify
+
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@v6
+        with:
+          name: payment-service-coverage
+          path: target/site/jacoco/jacoco.xml
+          if-no-files-found: error
+      - name: Analyze with SonarQube Cloud
+        if: >-
+          ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository))
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >-
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.5.0.6356:sonar
+          -Dsonar.organization=nikitarudolf
+          -Dsonar.projectKey=nikitarudolf_payment-service
+          -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+          -Dsonar.java.jdkHome="$JAVA_HOME"
+      - name: Build Docker image
+        run: docker build -t payment-service:${{ github.sha }} .
+
+      - name: Save Docker image
+        run: docker save payment-service:${{ github.sha }} -o "$RUNNER_TEMP/payment-service.tar"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: payment-service-image
+          path: ${{ runner.temp }}/payment-service.tar
+          if-no-files-found: error

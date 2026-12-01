@@ -25,6 +25,11 @@ class PaymentServiceApplicationTests {
                         new Document("_id", 1),
                         new Document("order_id", 1),
                         new Document("user_id", 1).append("status", 1).append("timestamp", 1),
-                        new Document("status", 1).append("timestamp", 1));
+                        new Document("status", 1).append("timestamp", 1),
+                        new Document("user_id", 1).append("idempotency_key", 1));
+        assertThat(mongoTemplate.getCollection("payments").listIndexes())
+                .filteredOn(index -> Boolean.TRUE.equals(index.getBoolean("unique")))
+                .extracting(index -> index.getString("name"))
+                .contains("unique_direct_success_payment_per_order", "unique_payment_user_idempotency_key");
     }
 }

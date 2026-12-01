@@ -1,0 +1,36 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: payment-service
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  data:
+    mongodb:
+      uuid-representation: standard
+      uri: ${MONGODB_URI:mongodb://localhost:27017/payment_service?replicaSet=rs0}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        "[max.block.ms]": 10000
+        "[request.timeout.ms]": 10000
+        "[delivery.timeout.ms]": 30000
+        "[spring.json.add.type.headers]": false
+
+jwt:
+  secret: "${JWT_SECRET:}"
+
+services:
+  order-url: ${ORDER_SERVICE_URL:http://localhost:8083}
+  random-number-url: ${RANDOM_NUMBER_URL:https://www.random.org}
+
+app:
+  kafka:
+    topics:
+      create-payment: ${CREATE_PAYMENT_TOPIC:create-payment}
