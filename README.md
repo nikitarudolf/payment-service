@@ -6,7 +6,7 @@ A service for order payments. It stores payments in MongoDB and sends payment re
 
 The client sends `POST /api/v1/payments` with an order ID and an `Idempotency-Key` header. The service checks the order owner and status, reads the order total, and calls an external random number API. An even number produces `SUCCESS`, and an odd number produces `FAILED`. Payments are simulated.
 
-The payment and its event are saved in one transaction. The outbox then publishes a `CREATE_PAYMENT` event to Kafka. Order Service processes the event and marks the order as `PAID` when the payment succeeds.
+The Order Service and random API calls finish before the MongoDB transaction starts. The transaction saves the payment and its outbox event together. The outbox then publishes `CREATE_PAYMENT` to Kafka. Order Service marks an eligible order as `PAID` when it processes a successful payment.
 
 ## Order total
 
@@ -29,6 +29,6 @@ After a `FAILED` payment, you can try again with a new key. Only one successful 
 
 Totals include only payments with the `SUCCESS` status. The date range includes `from` and excludes `to`. Users can view their own payment total, and administrators can view the total across all users.
 
-## Upgrading from the previous payment flow
+## Database setup
 
-If the database was used with the previous saga implementation, resolve unfinished payment attempts and pending legacy outbox events before upgrading. The Order Service migration stops if any orders have the `PAYMENT_PENDING` status. These attempts and events require handling through the previous flow before switching to this version.
+Run MongoDB as a replica set so the payment and outbox can share a transaction. The Liquibase changelog is intended for a fresh payment schema. Databases that already ran the previous payment flow need a separate migration plan before upgrading.
