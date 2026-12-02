@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xmlns:mongodb="http://www.liquibase.org/xml/ns/mongodb"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                                       http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd
+                                       http://www.liquibase.org/xml/ns/mongodb
+                                       http://www.liquibase.org/xml/ns/mongodb/liquibase-mongodb-latest.xsd">
+
+    <changeSet id="create-payments" author="payment-service">
+        <mongodb:createCollection collectionName="payments">
+            <mongodb:options>
+                {
+                    "validator": {
+                        "$jsonSchema": {
+                            "bsonType": "object",
+                            "required": ["order_id", "user_id", "status", "timestamp", "payment_amount"],
+                            "properties": {
+                                "order_id": { "bsonType": "long" },
+                                "user_id": { "bsonType": "long" },
+                                "status": { "enum": ["SUCCESS", "FAILED"] },
+                                "timestamp": { "bsonType": "date" },
+                                "payment_amount": { "bsonType": "decimal" },
+                                "idempotency_key": { "bsonType": "string" }
+                            }
+                        }
+                    }
+                }
+            </mongodb:options>
+        </mongodb:createCollection>
+    </changeSet>
+
+    <changeSet id="index-payments-by-order" author="payment-service">
+        <mongodb:createIndex collectionName="payments">
+            <mongodb:keys>{ "order_id": 1 }</mongodb:keys>
+            <mongodb:options>{ "name": "payments_order_id" }</mongodb:options>
+        </mongodb:createIndex>
+    </changeSet>
+
+    <changeSet id="index-payments-by-user-status-time" author="payment-service">
+        <mongodb:createIndex collectionName="payments">
+            <mongodb:keys>{ "user_id": 1, "status": 1, "timestamp": 1 }</mongodb:keys>
+            <mongodb:options>{ "name": "payments_user_id_status_timestamp" }</mongodb:options>
+        </mongodb:createIndex>
+    </changeSet>
+
+    <changeSet id="index-payments-by-status-time" author="payment-service">
+        <mongodb:createIndex collectionName="payments">
+            <mongodb:keys>{ "status": 1, "timestamp": 1 }</mongodb:keys>
+            <mongodb:options>{ "name": "payments_status_timestamp" }</mongodb:options>
+        </mongodb:createIndex>
+    </changeSet>
+    <changeSet id="create-outbox-events" author="payment-service">
+        <mongodb:createCollection collectionName="outbox_events"/>
+    </changeSet>
+
+    <changeSet id="index-outbox-events-by-status-and-availability" author="payment-service">
+        <mongodb:createIndex collectionName="outbox_events">
+            <mongodb:keys>{ "status": 1, "availableAt": 1, "_id": 1 }</mongodb:keys>
+            <mongodb:options>{ "name": "outbox_events_status_available_id" }</mongodb:options>
+        </mongodb:createIndex>
+    </changeSet>
+
+    <changeSet id="direct-payment-unique-success" author="payment-service">
+        <mongodb:createIndex collectionName="payments">
+            <mongodb:keys>{ "order_id": 1 }</mongodb:keys>
+            <mongodb:options>
+                {
+                    "name": "unique_direct_success_payment_per_order",
+                    "unique": true,
+                    "partialFilterExpression": { "status": "SUCCESS" }
+                }
+            </mongodb:options>
+        </mongodb:createIndex>
+    </changeSet>
+
+    <changeSet id="direct-payment-idempotency-index" author="payment-service">
+        <mongodb:createIndex collectionName="payments">
+            <mongodb:keys>{ "user_id": 1, "idempotency_key": 1 }</mongodb:keys>
+            <mongodb:options>
+                {
+                    "name": "unique_payment_user_idempotency_key",
+                    "unique": true,
+                    "partialFilterExpression": { "idempotency_key": { "$type": "string" } }
+                }
+            </mongodb:options>
+        </mongodb:createIndex>
+    </changeSet>
+</databaseChangeLog>
